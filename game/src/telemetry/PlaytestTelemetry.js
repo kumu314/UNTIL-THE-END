@@ -1,6 +1,6 @@
 import { isUiInputTarget } from '../core/Input.js';
 
-const KEY_LABELS = { KeyJ: 'melee', KeyL: 'ranged', Space: 'jump', KeyS: 'block', ArrowDown: 'block' };
+const KEY_LABELS = { KeyJ: 'melee', KeyL: 'ranged', Space: 'jump', KeyW: 'jump', KeyS: 'block', ArrowDown: 'block' };
 
 export function installTelemetry(scene, { revision = import.meta.env?.VITE_GIT_SHA ?? 'unknown' } = {}) {
   if (scene._telemetry) return scene._telemetry;
@@ -121,14 +121,15 @@ export function installTelemetry(scene, { revision = import.meta.env?.VITE_GIT_S
           if (!key?.startsWith('fmn-telemetry-')) continue;
           try {
             const run = JSON.parse(localStorage.getItem(key));
-            if (run?.schemaVersion === 1 && typeof run.runId === 'string') runs.set(run.runId, run);
+            if (run?.schemaVersion === 1 && typeof run.runId === 'string'
+              && typeof run.startedAt === 'string' && Number.isFinite(Date.parse(run.startedAt))) runs.set(run.runId, run);
             else warnings.push(`legacy-or-invalid-record:${key}`);
           } catch { warnings.push(`unreadable-record:${key}`); }
         }
       } catch { warnings.push('storage-unavailable:only-current-stage-included'); }
       runs.set(runId, this.summary());
       return { schemaVersion: 1, exportedAt: new Date().toISOString(),
-        runs: [...runs.values()].sort((a, b) => a.startedAt.localeCompare(b.startedAt)), warnings };
+        runs: [...runs.values()].sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt)), warnings };
     },
     downloadAll() {
       return saveJson(this.history(), `ute-playtests-${Date.now()}.json`);

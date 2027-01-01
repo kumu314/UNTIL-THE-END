@@ -76,6 +76,13 @@ describe('telemetry lifecycle and sample integrity', () => {
     expect(telemetry.data.contamination).toContain('manual-respawn');
     expect(telemetry.data.contamination).toContain('debug-phase-switch');
   });
+  it('counts both configured jump keys but not key repeat', () => {
+    const telemetry = installTelemetry(scene);
+    dispatchKey('KeyW');
+    dispatchKey('KeyW', true);
+    dispatchKey('Space');
+    expect(telemetry.data.keyPresses.jump).toBe(2);
+  });
   it('records diagnostics as sample contamination and removes its listener', () => {
     const telemetry = installTelemetry(scene);
     telemetry.markContaminated('automation-probe');
@@ -137,6 +144,15 @@ describe('multi-stage playtest export', () => {
     expect(bundle.warnings).toEqual(['unreadable-record:fmn-telemetry-corrupt']);
     scene.events.emit('stage:complete');
     expect(elder.history().runs).toHaveLength(3);
+  });
+  it('skips syntactically valid records with missing or invalid start times', () => {
+    const telemetry = installTelemetry(scene);
+    stored.set('fmn-telemetry-good', JSON.stringify({ ...telemetry.summary(), runId: 'good' }));
+    stored.set('fmn-telemetry-missing', JSON.stringify({ schemaVersion: 1, runId: 'missing' }));
+    stored.set('fmn-telemetry-invalid', JSON.stringify({ schemaVersion: 1, runId: 'invalid', startedAt: 'not-a-date' }));
+    const history = telemetry.history();
+    expect(history.runs.map(run => run.runId)).toEqual(['good', telemetry.data.runId]);
+    expect(history.warnings).toEqual(['legacy-or-invalid-record:fmn-telemetry-missing', 'legacy-or-invalid-record:fmn-telemetry-invalid']);
   });
   it('retains the current snapshot with an explicit warning when storage is unavailable', () => {
     const telemetry = installTelemetry(scene);
